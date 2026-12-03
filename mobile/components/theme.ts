@@ -1,3 +1,4 @@
+import type { Ionicons } from "@expo/vector-icons";
 import { Platform, type TextStyle } from "react-native";
 
 export const colors = {
@@ -32,3 +33,17 @@ export const categoryAccent: Record<string, string> = {
   paper: "#a6843d",
   other: "#5d5278",
 };
+
+/** Icon per catalog category id; unknown ids fall back to a generic box. */
+const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  food: "nutrition-outline",
+  plastic: "water-outline",
+  metal: "magnet-outline",
+  glass: "wine-outline",
+  paper: "newspaper-outline",
+  other: "shapes-outline",
+};
+
+export function categoryIcon(id: string): keyof typeof Ionicons.glyphMap {
+  return CATEGORY_ICONS[id] ?? "cube-outline";
+}
