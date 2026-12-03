@@ -103,7 +103,18 @@
     "freshIdeas": "Fresh ideas",
     "seeAll": "See all",
     "ideasLoading": "Loading ideas…",
-    "ideaA11y": "{{title}}, {{kind}}, {{item}}"
+    "ideaA11y": "{{title}}, {{kind}}, {{item}}",
+    "impactTitle": "Your impact",
+    "impactPoints": "points",
+    "impactReuses": "reuses",
+    "impactIdeas": "ideas shared",
+    "impactWeekOne": "{{count}} action in the last 7 days",
+    "impactWeekOther": "{{count}} actions in the last 7 days",
+    "impactA11y": "Your impact: {{points}} points, {{reuses}} reuses, {{ideas}} ideas shared. Open My impact.",
+    "impactStartTitle": "Track what you save",
+    "impactStartBody": "Pick a display name to earn points and badges.",
+    "popularTitle": "Popular to rescue",
+    "popularSeeAll": "See all items"
   },
   "impact": {
     "title": "My impact",
