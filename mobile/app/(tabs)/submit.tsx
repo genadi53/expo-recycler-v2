@@ -1,10 +1,8 @@
 import { IngredientChips, IngredientTypeahead } from "@/components/ingredient-picker";
+import { FormStep } from "@/components/form-step";
 import { useProfile } from "@/components/profile";
-// PROTOTYPE — remove with the variant switcher once a look is picked.
-import { ADD_ITEM_VARIANTS, renderAddItemVariant } from "@/components/prototype/add-item-variants";
-import { VariantSwitcher } from "@/components/prototype/variant-switcher";
 import { IDEA_KIND_META, IDEA_KINDS, parseIdeaKind, type IdeaKind } from "@/constants/idea-kinds";
-import { colors, serif } from "@/components/theme";
+import { categoryAccent, categoryIcon, colors, serif } from "@/components/theme";
 import { Banner, Button, Chip, EmptyState, ErrorState, Field, Input, ItemRow, LoadingState, Screen } from "@/components/ui";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
@@ -12,6 +10,7 @@ import { categoryLabel, kindLabel } from "@/lib/format";
 import { submitRoute } from "@/lib/submit-route";
 import type { Category, IdeaImagePayload, Ingredient, ItemSummary, SubmissionResult } from "@/lib/types";
 import { useQuery } from "@/lib/use-query";
+import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useState } from "react";
@@ -54,9 +53,7 @@ export default function SubmitScreen() {
     kind?: string;
     mode?: string;
     fresh?: string;
-    variant?: string;
   }>();
-  const variant = typeof params.variant === "string" ? params.variant : "current";
   const mode = parseMode(typeof params.mode === "string" ? params.mode : undefined);
   const fresh = typeof params.fresh === "string" ? params.fresh : "";
   const { profile, refresh } = useProfile();
@@ -182,10 +179,8 @@ export default function SubmitScreen() {
 
   if (mode === "item") {
     return (
-      <>
         <AddItemForm
           screenTitle={screenTitle}
-          variant={variant}
           key={`item-${formKey}`}
           categories={data.categories}
           profileId={profile.id}
@@ -197,7 +192,6 @@ export default function SubmitScreen() {
             setSuccess(result);
           }}
         />
-      </>
     );
   }
 
@@ -248,7 +242,6 @@ async function pickPictureFromLibrary(): Promise<{ picture?: PickedPicture; erro
 
 function AddItemForm({
   screenTitle,
-  variant,
   categories,
   profileId,
   displayName,
@@ -257,7 +250,6 @@ function AddItemForm({
   onPublished,
 }: {
   screenTitle: string;
-  variant: string;
   categories: Category[];
   profileId: string;
   displayName: string;
@@ -344,87 +336,156 @@ function AddItemForm({
     }
   }
 
-  // PROTOTYPE: alternate looks, picked via ?variant= (see components/prototype).
-  const view = renderAddItemVariant(variant, {
-    categories,
-    displayName,
-    categoryId,
-    setCategoryId,
-    itemName,
-    setItemName,
-    matchLabel,
-    nameTaken,
-    disposalNote,
-    setDisposalNote,
-    picture: itemPicture,
-    pickPicture,
-    removePicture: () => setItemPicture(null),
-    fieldErrors,
-    formError,
-    saving,
-    publish,
-  });
-  const switcher = <VariantSwitcher variants={ADD_ITEM_VARIANTS} current={variant} />;
+  const nameDone = Boolean(trimmedItemName) && !nameTaken;
+  const requiredDone = Number(Boolean(categoryId)) + Number(nameDone);
+
   return (
-    <View style={{ flex: 1 }}>
-      {view ? (
-        <Screen title={screenTitle} footer={view.footer}>
-          {view.body}
-        </Screen>
-      ) : (
-      <Screen title={screenTitle}>
-      <Text style={styles.headline}>{t("submit.addItemHeadline")}</Text>
-      <Text style={styles.body}>{t("submit.addItemBody", { name: displayName })}</Text>
+    <Screen
+      title={screenTitle}
+      footer={
+        <View style={styles.dock}>
+          <View style={styles.progressRow}>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${(requiredDone / 2) * 100}%` }]} />
+            </View>
+            <Text style={styles.progressLabel}>{t("submit.requiredProgress", { done: requiredDone, total: 2 })}</Text>
+          </View>
+          <Button label={t("submit.publish")} onPress={publish} loading={saving} disabled={nameTaken} testID="publish" />
+        </View>
+      }
+    >
+      <View>
+        <Text style={styles.headline}>{t("submit.addItemHeadline")}</Text>
+        <Text style={styles.hint}>{t("submit.addItemBody", { name: displayName })}</Text>
+      </View>
       {formError ? <Banner tone="bad" title={t("submit.couldNotPublish")} body={formError} /> : null}
 
-      <Field label={t("submit.category")} error={fieldErrors.category}>
-        <View style={styles.chips}>
-          {categories.map((category) => (
-            <Chip
-              key={category.id}
-              label={categoryLabel(category.id, category.name)}
-              selected={categoryId === category.id}
-              onPress={() => setCategoryId(category.id)}
-            />
-          ))}
-        </View>
-      </Field>
+      <View>
+        <FormStep number={1} title={t("submit.stepMaterial")} done={Boolean(categoryId)} error={fieldErrors.category}>
+          <CategoryTiles categories={categories} selectedId={categoryId} onSelect={setCategoryId} />
+        </FormStep>
 
-      <Field label={t("submit.item")} error={fieldErrors.item}>
-        <Input
-          value={itemName}
-          onChangeText={setItemName}
-          placeholder={t("submit.itemPlaceholder")}
-          maxLength={80}
-          testID="submit-item"
-        />
-        {matchLabel ? <Text style={styles.hint}>{matchLabel}</Text> : null}
-      </Field>
+        <FormStep number={2} title={t("submit.stepName")} done={nameDone} error={fieldErrors.item}>
+          <Input
+            value={itemName}
+            onChangeText={setItemName}
+            placeholder={t("submit.itemPlaceholder")}
+            accessibilityLabel={t("submit.stepName")}
+            maxLength={80}
+            testID="submit-item"
+          />
+          {matchLabel ? <Text style={styles.hint}>{matchLabel}</Text> : null}
+        </FormStep>
 
-      <PictureField
-        label={t("submit.itemPicture")}
-        picture={itemPicture}
-        onPick={pickPicture}
-        onRemove={() => setItemPicture(null)}
-        addTestID="add-item-picture"
-        changeTestID="change-item-picture"
-        removeTestID="remove-item-picture"
-        accessibilityName="item"
-      />
+        <FormStep number={3} title={t("submit.stepPhoto")} optional done={Boolean(itemPicture)}>
+          <PictureThumbField picture={itemPicture} onPick={pickPicture} onRemove={() => setItemPicture(null)} />
+        </FormStep>
 
-      <Field label={t("submit.disposalNote")}>
-        <Input
-          value={disposalNote}
-          onChangeText={setDisposalNote}
-          placeholder={t("submit.disposalPlaceholder")}
-          multiline
-          testID="submit-disposal"
-        />
-      </Field>
-      <Button label={t("submit.publish")} onPress={publish} loading={saving} disabled={nameTaken} testID="publish" />
-      </Screen>
-      )}
-      {switcher}
+        <FormStep number={4} title={t("submit.stepDisposal")} optional done={Boolean(disposalNote.trim())} last>
+          <Input
+            value={disposalNote}
+            onChangeText={setDisposalNote}
+            placeholder={t("submit.disposalExample")}
+            accessibilityLabel={t("submit.stepDisposal")}
+            multiline
+            testID="submit-disposal"
+          />
+        </FormStep>
+      </View>
+    </Screen>
+  );
+}
+
+function CategoryTiles({
+  categories,
+  selectedId,
+  onSelect,
+}: {
+  categories: Category[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <View style={styles.tiles}>
+      {categories.map((category) => {
+        const selected = selectedId === category.id;
+        const accent = categoryAccent[category.id] ?? colors.green;
+        const label = categoryLabel(category.id, category.name);
+        return (
+          <Pressable
+            key={category.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            accessibilityLabel={label}
+            onPress={() => onSelect(category.id)}
+            style={({ pressed }) => [
+              styles.tile,
+              selected && { borderColor: accent, backgroundColor: `${accent}14` },
+              pressed && styles.pressed,
+              pointer,
+            ]}
+            testID={`category-${category.id}`}
+          >
+            <View style={[styles.tileIcon, { backgroundColor: selected ? accent : `${accent}1f` }]}>
+              <Ionicons name={categoryIcon(category.id)} size={20} color={selected ? colors.card : accent} />
+            </View>
+            <Text style={[styles.tileLabel, selected && { color: accent }]} numberOfLines={1}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Compact picture picker: a square thumbnail with add / change / remove links beside it. */
+function PictureThumbField({
+  picture,
+  onPick,
+  onRemove,
+}: {
+  picture: PickedPicture | null;
+  onPick: () => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.thumbRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={picture ? t("submit.changePicture") : t("submit.addPicture")}
+        onPress={onPick}
+        style={({ pressed }) => [styles.thumb, pressed && styles.pressed, pointer]}
+      >
+        {picture ? (
+          <Image
+            source={{ uri: picture.uri }}
+            style={StyleSheet.absoluteFill}
+            accessibilityLabel={t("submit.picturePreview", { name: "item" })}
+          />
+        ) : (
+          <Ionicons name="image-outline" size={28} color={colors.muted} />
+        )}
+      </Pressable>
+      <View style={styles.thumbCopy}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPick}
+          style={pointer}
+          hitSlop={6}
+          testID={picture ? "change-item-picture" : "add-item-picture"}
+        >
+          <Text style={styles.thumbLink}>{picture ? t("submit.changePicture") : t("submit.addPicture")}</Text>
+        </Pressable>
+        {picture ? (
+          <Pressable accessibilityRole="button" onPress={onRemove} style={pointer} hitSlop={6} testID="remove-item-picture">
+            <Text style={[styles.thumbLink, styles.thumbRemove]}>{t("submit.removePicture")}</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.hint}>{t("submit.pictureHintShort")}</Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -980,4 +1041,39 @@ const styles = StyleSheet.create({
   },
   pictureButtonLabel: { fontSize: 14, fontWeight: "700", color: colors.ink },
   pressed: { opacity: 0.82 },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tile: {
+    width: "31%",
+    flexGrow: 1,
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  tileLabel: { fontWeight: "700", color: colors.ink, fontSize: 13 },
+  thumbRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  thumb: {
+    width: 84,
+    height: 84,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  thumbCopy: { flex: 1, gap: 6 },
+  thumbLink: { color: colors.green, fontWeight: "700", fontSize: 15 },
+  thumbRemove: { color: colors.danger },
+  dock: { paddingHorizontal: 16, paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: colors.line },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: "hidden" },
+  progressFill: { height: 6, backgroundColor: colors.green },
+  progressLabel: { color: colors.muted, fontSize: 12 },
 });
