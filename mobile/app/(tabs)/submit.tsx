@@ -1,5 +1,8 @@
 import { IngredientChips, IngredientTypeahead } from "@/components/ingredient-picker";
 import { useProfile } from "@/components/profile";
+// PROTOTYPE — remove with the variant switcher once a look is picked.
+import { ADD_ITEM_VARIANTS, renderAddItemVariant } from "@/components/prototype/add-item-variants";
+import { VariantSwitcher } from "@/components/prototype/variant-switcher";
 import { IDEA_KIND_META, IDEA_KINDS, parseIdeaKind, type IdeaKind } from "@/constants/idea-kinds";
 import { colors, serif } from "@/components/theme";
 import { Banner, Button, Chip, EmptyState, ErrorState, Field, Input, ItemRow, LoadingState, Screen } from "@/components/ui";
@@ -51,7 +54,9 @@ export default function SubmitScreen() {
     kind?: string;
     mode?: string;
     fresh?: string;
+    variant?: string;
   }>();
+  const variant = typeof params.variant === "string" ? params.variant : "current";
   const mode = parseMode(typeof params.mode === "string" ? params.mode : undefined);
   const fresh = typeof params.fresh === "string" ? params.fresh : "";
   const { profile, refresh } = useProfile();
@@ -177,8 +182,10 @@ export default function SubmitScreen() {
 
   if (mode === "item") {
     return (
-      <Screen title={screenTitle}>
+      <>
         <AddItemForm
+          screenTitle={screenTitle}
+          variant={variant}
           key={`item-${formKey}`}
           categories={data.categories}
           profileId={profile.id}
@@ -190,7 +197,7 @@ export default function SubmitScreen() {
             setSuccess(result);
           }}
         />
-      </Screen>
+      </>
     );
   }
 
@@ -240,6 +247,8 @@ async function pickPictureFromLibrary(): Promise<{ picture?: PickedPicture; erro
 }
 
 function AddItemForm({
+  screenTitle,
+  variant,
   categories,
   profileId,
   displayName,
@@ -247,6 +256,8 @@ function AddItemForm({
   initialCategoryId,
   onPublished,
 }: {
+  screenTitle: string;
+  variant: string;
   categories: Category[];
   profileId: string;
   displayName: string;
@@ -333,8 +344,35 @@ function AddItemForm({
     }
   }
 
+  // PROTOTYPE: alternate looks, picked via ?variant= (see components/prototype).
+  const view = renderAddItemVariant(variant, {
+    categories,
+    displayName,
+    categoryId,
+    setCategoryId,
+    itemName,
+    setItemName,
+    matchLabel,
+    nameTaken,
+    disposalNote,
+    setDisposalNote,
+    picture: itemPicture,
+    pickPicture,
+    removePicture: () => setItemPicture(null),
+    fieldErrors,
+    formError,
+    saving,
+    publish,
+  });
+  const switcher = <VariantSwitcher variants={ADD_ITEM_VARIANTS} current={variant} />;
   return (
-    <>
+    <View style={{ flex: 1 }}>
+      {view ? (
+        <Screen title={screenTitle} footer={view.footer}>
+          {view.body}
+        </Screen>
+      ) : (
+      <Screen title={screenTitle}>
       <Text style={styles.headline}>{t("submit.addItemHeadline")}</Text>
       <Text style={styles.body}>{t("submit.addItemBody", { name: displayName })}</Text>
       {formError ? <Banner tone="bad" title={t("submit.couldNotPublish")} body={formError} /> : null}
@@ -384,7 +422,10 @@ function AddItemForm({
         />
       </Field>
       <Button label={t("submit.publish")} onPress={publish} loading={saving} disabled={nameTaken} testID="publish" />
-    </>
+      </Screen>
+      )}
+      {switcher}
+    </View>
   );
 }
 
