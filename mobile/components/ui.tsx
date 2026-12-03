@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +24,74 @@ import { categoryLabel } from "@/lib/format";
 import type { ItemSummary } from "@/lib/types";
 
 const pointer = Platform.OS === "web" ? ({ cursor: "pointer" } as const) : null;
+
+/** Space kept above a pinned field so it doesn't touch the top bar. */
+const PIN_GAP = 12;
+
+type ScreenScroll = {
+  pin: (target: View | null) => void;
+  unpin: (target: View | null) => void;
+};
+
+const ScreenScrollContext = createContext<ScreenScroll | null>(null);
+
+/**
+ * Scrolls a field to the top of its Screen while it has focus, so the keyboard can't cover it
+ * or the results that drop down under it. Put `ref` on the block to pin and spread the focus
+ * handlers onto its TextInput. Outside a scrolling Screen it does nothing.
+ */
+export function usePinOnFocus() {
+  const screen = useContext(ScreenScrollContext);
+  const ref = useRef<View>(null);
+  const onFocus = useCallback(() => screen?.pin(ref.current), [screen]);
+  const onBlur = useCallback(() => screen?.unpin(ref.current), [screen]);
+  return { ref, onFocus, onBlur };
+}
+
+function useScreenScroll() {
+  const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
+  const pinned = useRef<View | null>(null);
+  // Spacer under the content while a field is pinned, so even the last field can reach the top.
+  const [pinSpace, setPinSpace] = useState(0);
+  const { height } = useWindowDimensions();
+
+  const scrollToPinned = useCallback(() => {
+    const target = pinned.current;
+    const content = contentRef.current;
+    if (!target || !content) return;
+    target.measureLayout(
+      content,
+      (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - PIN_GAP), animated: true }),
+      () => {},
+    );
+  }, []);
+
+  const value = useMemo<ScreenScroll>(
+    () => ({
+      pin: (target) => {
+        pinned.current = target;
+        setPinSpace(height);
+        // Wait a frame so the spacer is laid out before scrolling past the old content end.
+        requestAnimationFrame(scrollToPinned);
+      },
+      unpin: (target) => {
+        if (pinned.current !== target) return;
+        pinned.current = null;
+        setPinSpace(0);
+      },
+    }),
+    [height, scrollToPinned],
+  );
+
+  // The keyboard resizes the screen (and Android scrolls the focused input itself) as it opens.
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", scrollToPinned);
+    return () => sub.remove();
+  }, [scrollToPinned]);
+
+  return { scrollRef, contentRef, pinSpace, value };
+}
 
 export function Screen({
   title,
@@ -37,6 +107,7 @@ export function Screen({
   scroll?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { scrollRef, contentRef, pinSpace, value } = useScreenScroll();
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { paddingTop: insets.top }]}
@@ -44,8 +115,13 @@ export function Screen({
     >
       {title ? <TopBar title={title} back={back} /> : null}
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {children}
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled">
+          <ScreenScrollContext.Provider value={value}>
+            <View ref={contentRef} style={styles.content}>
+              {children}
+            </View>
+          </ScreenScrollContext.Provider>
+          {pinSpace ? <View style={{ height: pinSpace }} /> : null}
         </ScrollView>
       ) : (
         <View style={styles.fill}>{children}</View>

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/components/theme";
+import { usePinOnFocus } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Ingredient, ItemSummary } from "@/lib/types";
 import { useQuery } from "@/lib/use-query";
@@ -45,6 +46,7 @@ export function IngredientTypeahead({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const pin = usePinOnFocus();
   // The last settled search. While it belongs to an older query, the current one is still loading.
   const [settled, setSettled] = useState<SettledSearch | null>(null);
   const q = query.trim();
@@ -89,12 +91,14 @@ export function IngredientTypeahead({
   }
 
   return (
-    <View style={styles.typeahead}>
+    <View ref={pin.ref} style={styles.typeahead}>
       <View style={styles.searchField}>
         <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
+          onFocus={pin.onFocus}
+          onBlur={pin.onBlur}
           placeholder={placeholder ?? t("ingredients.searchPlaceholder")}
           placeholderTextColor={colors.muted}
           autoCorrect={false}
