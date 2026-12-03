@@ -103,7 +103,18 @@
     "freshIdeas": "Нови идеи",
     "seeAll": "Виж всички",
     "ideasLoading": "Зареждане на идеи…",
-    "ideaA11y": "{{title}}, {{kind}}, {{item}}"
+    "ideaA11y": "{{title}}, {{kind}}, {{item}}",
+    "impactTitle": "Твоят принос",
+    "impactPoints": "точки",
+    "impactReuses": "повторни употреби",
+    "impactIdeas": "споделени идеи",
+    "impactWeekOne": "{{count}} действие през последните 7 дни",
+    "impactWeekOther": "{{count}} действия през последните 7 дни",
+    "impactA11y": "Твоят принос: {{points}} точки, {{reuses}} повторни употреби, {{ideas}} споделени идеи. Отвори Моят принос.",
+    "impactStartTitle": "Следи какво спасяваш",
+    "impactStartBody": "Избери име, за да печелиш точки и значки.",
+    "popularTitle": "Често спасявани",
+    "popularSeeAll": "Виж всички артикули"
   },
   "impact": {
     "title": "Моят принос",

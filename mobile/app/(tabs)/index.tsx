@@ -1,6 +1,8 @@
 import { FreshIdeas } from "@/components/fresh-ideas";
 import { HomeActionCard } from "@/components/home-action-card";
 import { HomeHero } from "@/components/home-hero";
+import { HomeImpact } from "@/components/home-impact";
+import { PopularRescue } from "@/components/popular-rescue";
 import { colors, serif } from "@/components/theme";
 import { Screen } from "@/components/ui";
 import { router, type Href } from "expo-router";
@@ -31,7 +33,9 @@ export default function HomeScreen() {
           testID="cta-recipes"
         />
       </View>
+      <HomeImpact />
       <FreshIdeas />
+      <PopularRescue />
     </Screen>
   );
 }
